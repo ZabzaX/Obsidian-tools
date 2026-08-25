@@ -1,0 +1,1197 @@
+```dataviewjs
+const shop = dv.current();
+const items = dv.pages('"Items"');
+
+const randomSettingsKey =
+    "shop_random_settings_" + shop.file.path;
+
+let randomInventoryRules = [];
+
+const savedRandomRules =
+    localStorage.getItem(randomSettingsKey);
+
+if (savedRandomRules) {
+
+    try {
+
+        randomInventoryRules =
+            JSON.parse(savedRandomRules);
+
+    } catch (error) {
+
+        randomInventoryRules = [];
+
+    }
+
+}
+
+const root = dv.container;  
+root.innerHTML = "";  
+
+// RANDOM INVENTORY SETTINGS
+const settingsDetails = root.createEl("details");
+
+const settingsSummary = settingsDetails.createEl("summary", {
+    text: "⚙ Random Inventory Settings"
+});
+
+settingsSummary.style.cursor = "pointer";
+settingsSummary.style.fontSize = "18px";
+settingsSummary.style.fontWeight = "600";
+settingsSummary.style.marginBottom = "10px";
+
+const settingsContainer = settingsDetails.createEl("div");
+
+const addPoolButton = settingsContainer.createEl("button", {
+    text: "+ Add Random Pool"
+});
+
+addPoolButton.style.marginTop = "8px";
+
+const saveSettingsButton = settingsContainer.createEl("button", {
+    text: "💾 Save Settings"
+});
+
+saveSettingsButton.style.marginTop = "8px";
+saveSettingsButton.style.marginLeft = "8px";
+
+const copySettingsButton = settingsContainer.createEl("button", {
+    text: "📋 Copy Settings"
+});
+
+copySettingsButton.style.marginTop = "8px";
+copySettingsButton.style.marginLeft = "8px";
+
+const pasteSettingsButton = settingsContainer.createEl("button", {
+    text: "📥 Paste Settings"
+});
+
+copySettingsButton.onclick = async () => {
+
+    const settings = JSON.stringify(randomInventoryRules);
+
+    // Uložíme kopii i do Bastion schránky
+    localStorage.setItem(
+        "bastion_random_inventory_clipboard",
+        settings
+    );
+
+    // Zkusíme zároveň systémovou schránku
+    try {
+        await navigator.clipboard.writeText(settings);
+    } catch (error) {
+        // Nevadí - naše vlastní schránka funguje i bez toho
+    }
+
+    copySettingsButton.textContent = "✅ Copied!";
+
+    setTimeout(() => {
+        copySettingsButton.textContent = "📋 Copy Settings";
+    }, 1500);
+
+};
+
+
+pasteSettingsButton.onclick = () => {
+
+    try {
+
+        const settingsText =
+            localStorage.getItem(
+                "bastion_random_inventory_clipboard"
+            );
+
+        if (!settingsText) {
+            throw new Error("No settings copied");
+        }
+
+        const settings = JSON.parse(settingsText);
+
+        if (!Array.isArray(settings)) {
+            throw new Error("Invalid settings");
+        }
+
+        randomInventoryRules = settings;
+
+        localStorage.setItem(
+            randomSettingsKey,
+            JSON.stringify(randomInventoryRules)
+        );
+
+        randomData = [];
+
+        localStorage.removeItem(
+            randomStorageKey
+        );
+
+        renderRandomSettings();
+        render();
+
+        pasteSettingsButton.textContent = "✅ Pasted!";
+
+        setTimeout(() => {
+            pasteSettingsButton.textContent = "📥 Paste Settings";
+        }, 1500);
+
+    } catch (error) {
+
+        alert(
+            "Bastion schránka neobsahuje platné Random Inventory nastavení."
+        );
+
+    }
+
+};
+
+pasteSettingsButton.style.marginTop = "8px";
+pasteSettingsButton.style.marginLeft = "8px";
+
+const poolsContainer = settingsContainer.createEl("div");
+
+function normalizeValue(value) {
+
+    if (Array.isArray(value)) {
+        return value.map(v => String(v));
+    }
+
+    if (value === null || value === undefined) {
+        return [];
+    }
+
+    return [String(value)];
+
+}
+
+function renderRandomSettings() {
+
+    poolsContainer.innerHTML = "";
+
+
+    const itemTypes = new Set();
+
+    items.forEach(i => {
+        if (i.item_type) {
+            itemTypes.add(i.item_type);
+        }
+    });
+
+    randomInventoryRules.forEach((rule, index) => {
+
+        const pool = poolsContainer.createEl("div");
+
+        pool.style.border = "1px solid rgba(255,255,255,0.15)";
+        pool.style.padding = "10px";
+        pool.style.marginBottom = "8px";
+
+        const title = pool.createEl("strong", {
+            text: `Random Pool ${index + 1}`
+        });
+
+        title.style.display = "block";
+        title.style.marginBottom = "8px";
+
+        // NAME
+        const nameInput = pool.createEl("input");
+
+        nameInput.placeholder = "Pool name";
+        nameInput.value = rule.name ?? "";
+
+        nameInput.style.marginRight = "8px";
+
+        // TYPE
+        const typeSelect = pool.createEl("select");
+
+        typeSelect.createEl("option", {
+            text: "All Types",
+            value: ""
+        });
+
+        [...itemTypes]
+            .sort()
+            .forEach(type => {
+
+                const option = typeSelect.createEl("option", {
+                    text: type,
+                    value: type
+                });
+
+                if (type === rule.itemType) {
+                    option.selected = true;
+                }
+
+            });
+
+        typeSelect.style.marginRight = "8px";
+
+// SUBTYPE
+
+const subtypeSelect = pool.createEl("select");
+
+subtypeSelect.createEl("option", {
+    text: "All Subtypes",
+    value: ""
+});
+
+const subtypeSet = new Set();
+
+items.forEach(i => {
+
+    const itemTypes = normalizeValue(i.item_type);
+
+    // Pokud máme vybraný Type,
+    // item musí tento Type obsahovat.
+    if (
+        rule.itemType &&
+        !itemTypes.includes(String(rule.itemType))
+    ) {
+        return;
+    }
+
+    const subtypes = normalizeValue(i.item_subtype);
+
+    subtypes.forEach(subtype => {
+
+        if (subtype) {
+            subtypeSet.add(subtype);
+        }
+
+    });
+
+});
+
+[...subtypeSet]
+    .sort()
+    .forEach(subtype => {
+
+        const option = subtypeSelect.createEl("option", {
+            text: subtype,
+            value: subtype
+        });
+
+        if (subtype === rule.itemSubtype) {
+            option.selected = true;
+        }
+
+    });
+
+subtypeSelect.style.marginRight = "8px";
+
+typeSelect.onchange = () => {
+
+    rule.itemType = typeSelect.value;
+
+
+    rule.itemSubtype = "";
+
+
+    renderRandomSettings();
+
+};
+
+
+subtypeSelect.onchange = () => {
+    rule.itemSubtype = subtypeSelect.value;
+    renderRandomSettings();
+};
+
+// RARITY COUNTS
+
+const rarityContainer = pool.createEl("div");
+
+rarityContainer.style.marginTop = "8px";
+
+const rarities = [
+    "common",
+    "uncommon",
+    "rare",
+    "very rare",
+    "legendary"
+];
+
+rarities.forEach(rarity => {
+
+    const row = rarityContainer.createEl("div");
+
+    row.style.display = "inline-flex";
+    row.style.alignItems = "center";
+    row.style.marginRight = "12px";
+    row.style.marginBottom = "6px";
+
+    const label = row.createEl("span", {
+        text: rarity + ": "
+    });
+
+    label.style.marginRight = "4px";
+
+    const countInput = row.createEl("input");
+
+    countInput.type = "number";
+    countInput.min = "0";
+    countInput.value =
+        rule.rarities?.[rarity] ?? 0;
+
+    countInput.style.width = "55px";
+
+    countInput.oninput = () => {
+
+        if (!rule.rarities) {
+            rule.rarities = {
+                common: 0,
+                uncommon: 0,
+                rare: 0,
+                "very rare": 0,
+                legendary: 0
+            };
+        }
+
+        rule.rarities[rarity] =
+            Math.max(0, Number(countInput.value) || 0);
+
+    };
+
+});
+
+// QUANTITY RANGE
+
+const quantityContainer = pool.createEl("div");
+
+quantityContainer.style.marginTop = "8px";
+
+const quantityLabel = quantityContainer.createEl("span", {
+    text: "Quantity per item: "
+});
+
+quantityLabel.style.marginRight = "6px";
+
+const quantityMinInput = quantityContainer.createEl("input");
+
+quantityMinInput.type = "number";
+quantityMinInput.min = "1";
+quantityMinInput.value = rule.quantityMin ?? 1;
+
+quantityMinInput.style.width = "55px";
+quantityMinInput.style.marginRight = "6px";
+
+const quantityDash = quantityContainer.createEl("span", {
+    text: "–"
+});
+
+quantityDash.style.marginRight = "6px";
+
+const quantityMaxInput = quantityContainer.createEl("input");
+
+quantityMaxInput.type = "number";
+quantityMaxInput.min = "1";
+quantityMaxInput.value = rule.quantityMax ?? 1;
+
+quantityMaxInput.style.width = "55px";
+
+quantityMinInput.oninput = () => {
+
+    rule.quantityMin =
+        Math.max(1, Number(quantityMinInput.value) || 1);
+
+    if (rule.quantityMin > rule.quantityMax) {
+        rule.quantityMax = rule.quantityMin;
+        quantityMaxInput.value = rule.quantityMax;
+    }
+
+};
+
+quantityMaxInput.oninput = () => {
+
+    rule.quantityMax =
+        Math.max(
+            rule.quantityMin,
+            Number(quantityMaxInput.value) || rule.quantityMin
+        );
+
+    quantityMaxInput.value = rule.quantityMax;
+
+};
+
+const candidateDetails = pool.createEl("details");
+
+candidateDetails.style.marginTop = "8px";
+
+const candidateSummary = candidateDetails.createEl("summary", {
+    text: `Possible items: ${getCandidateItems(rule).length}`
+});
+
+candidateSummary.style.cursor = "pointer";
+candidateSummary.style.opacity = "0.7";
+candidateSummary.style.fontSize = "13px";
+
+const candidateList = candidateDetails.createEl("div");
+
+candidateList.style.marginTop = "6px";
+candidateList.style.marginLeft = "18px";
+candidateList.style.maxHeight = "300px";
+candidateList.style.overflowY = "auto";
+candidateList.style.paddingRight = "10px";
+
+const candidates = getCandidateItems(rule);
+
+candidates.forEach(i => {
+
+    const link = candidateList.createEl("a", {
+        text: i.file.name,
+        href: i.file.path,
+        cls: "internal-link"
+    });
+
+    link.style.display = "block";
+    link.style.marginBottom = "3px";
+
+});
+    
+// EVENTS
+
+nameInput.oninput = () => {
+    rule.name = nameInput.value;
+};
+        
+    });
+
+}
+
+addPoolButton.onclick = () => {
+
+randomInventoryRules.push({
+
+    name: "New Pool",
+
+    itemType: "",
+
+    itemSubtype: "",
+
+    rarities: {
+        common: 1,
+        uncommon: 0,
+        rare: 0,
+        "very rare": 0,
+        legendary: 0
+    },
+
+    quantityMin: 1,
+    quantityMax: 1
+
+});
+
+    renderRandomSettings();
+
+};
+
+saveSettingsButton.onclick = () => {
+
+    localStorage.setItem(
+        randomSettingsKey,
+        JSON.stringify(randomInventoryRules)
+    );
+
+    randomData = [];
+
+    localStorage.removeItem(
+        randomStorageKey
+    );
+
+    render();
+
+};
+
+renderRandomSettings();
+
+const style = document.createElement("style");
+
+style.textContent = `
+    .shop-inventory {
+        font-size: 16px;
+    }
+
+    .shop-inventory h3 {
+        font-size: 22px;
+        margin-top: 18px;
+        margin-bottom: 10px;
+    }
+
+    .shop-inventory table {
+        font-size: 15px;
+    }
+
+    .shop-inventory th {
+        font-size: 14px;
+        padding: 7px 10px;
+    }
+
+    .shop-inventory td {
+        font-size: 15px;
+        padding: 7px 10px;
+    }
+
+    .shop-inventory button {
+        font-size: 15px;
+        padding: 7px 12px;
+        margin-bottom: 12px;
+    }
+
+    .shop-inventory input,
+    .shop-inventory select {
+        font-size: 15px;
+        padding: 5px 8px;
+    }
+`;
+
+document.head.appendChild(style);
+
+root.classList.add("shop-inventory");
+
+// UI
+const controls = root.createEl("div");
+
+let sortColumn = "price";
+let sortDirection = 1;
+
+const subtypeSelect = controls.createEl("select");
+
+subtypeSelect.style.marginLeft = "10px";  
+  
+const searchInput = controls.createEl("input");  
+searchInput.placeholder = "Search...";  
+searchInput.style.marginLeft = "10px";  
+  
+// TABLE  
+const tableContainer = root.createEl("div");  
+  
+// HELPERS  
+function getPrice(i) {
+    let val =
+        shop.price === "cheap" ? i.price_cheap :
+        shop.price === "normal" ? i.price_normal :
+        i.price_expensive;
+
+    let num = parseFloat(val);
+
+    return isNaN(num) ? 0 : num;
+}
+
+function formatPrice(copper) {
+
+    let cp = Math.floor(copper);
+
+    const gp = Math.floor(cp / 100);
+    cp %= 100;
+
+    const sp = Math.floor(cp / 10);
+    cp %= 10;
+
+    const parts = [];
+
+    if (gp > 0) {
+        parts.push(`${gp} gp`);
+    }
+
+    if (sp > 0) {
+        parts.push(`${sp} sp`);
+    }
+
+    if (cp > 0 || parts.length === 0) {
+        parts.push(`${cp} cp`);
+    }
+
+    return parts.join(" ");
+}
+  
+function rarityCheck(i) {  
+if (i.rarity == "common") return true;  
+if (i.rarity == "uncommon") return shop.shop_quality != "common";  
+if (i.rarity == "rare") return ["rare","very rare","legendary"].includes(shop.shop_quality);  
+if (i.rarity == "very rare") return ["very rare","legendary"].includes(shop.shop_quality);  
+if (i.rarity == "legendary") return shop.shop_quality == "legendary";  
+return false;  
+}   
+  
+// DATA
+const randomStorageKey = "shop_random_inventory_" + shop.file.path;
+
+let randomData = [];
+
+const savedRandomData = localStorage.getItem(randomStorageKey);
+
+if (savedRandomData) {
+
+    try {
+        randomData = JSON.parse(savedRandomData);
+    } catch (error) {
+        randomData = [];
+    }
+
+}
+
+function saveRandomData() {
+
+    localStorage.setItem(
+        randomStorageKey,
+        JSON.stringify(randomData)
+    );
+
+}
+
+function getRandomItems(rule) {
+
+    const result = [];
+
+    const rarities = [
+        "common",
+        "uncommon",
+        "rare",
+        "very rare",
+        "legendary"
+    ];
+
+    rarities.forEach(rarity => {
+
+        const count = rule.rarities?.[rarity] ?? 0;
+
+        if (count <= 0) return;
+
+        let candidates = items
+            .where(i => {
+
+                if (rule.itemType && i.item_type !== rule.itemType) {
+                    return false;
+                }
+
+                if (rule.itemSubtype) {
+
+                    const subtypes = Array.isArray(i.item_subtype)
+                        ? i.item_subtype
+                        : (i.item_subtype
+                            ? [i.item_subtype]
+                            : []);
+
+                    if (!subtypes.includes(rule.itemSubtype)) {
+                        return false;
+                    }
+
+                }
+                
+                if (!i.random_only) {
+			    return false;
+				}
+
+                if (i.rarity !== rarity) {
+                    return false;
+                }
+
+                return true;
+
+            })
+            .array();
+
+        candidates = [...candidates]
+            .sort(() => Math.random() - 0.5);
+
+const selectedItems = candidates.slice(0, count);
+
+selectedItems.forEach(item => {
+
+    const min = rule.quantityMin ?? 1;
+    const max = rule.quantityMax ?? 1;
+
+    const quantity =
+        Math.floor(
+            Math.random() * (max - min + 1)
+        ) + min;
+
+    result.push({
+        ...item,
+        quantity: quantity
+    });
+
+});
+
+    });
+
+    return result;
+}
+
+function getCandidateItems(rule) {
+
+    return items
+        .where(i => {
+
+            if (rule.itemType) {
+
+                const types = normalizeValue(i.item_type);
+
+                if (!types.includes(String(rule.itemType))) {
+                    return false;
+                }
+
+            }
+
+            if (rule.itemSubtype) {
+
+                const subtypes = normalizeValue(i.item_subtype);
+
+                if (!subtypes.includes(String(rule.itemSubtype))) {
+                    return false;
+                }
+
+            }
+            
+            if (i.random_only !== true) {
+			    return false;
+		}
+
+            if (rule.rarity && i.rarity !== rule.rarity) {
+                return false;
+            }
+
+            return true;
+
+        })
+        .array();
+
+}
+
+function getData() {
+
+if (randomData.length === 0) {
+
+randomInventoryRules.forEach(rule => {
+
+        const randomItems = getRandomItems(rule);
+
+        randomItems.forEach(i => {
+
+            randomData.push({
+                name: i.file.name,
+                path: i.file.path,
+                subtype: Array.isArray(i.item_subtype)
+                    ? i.item_subtype
+                    : (i.item_subtype ? [i.item_subtype] : []),
+                rarity: i.rarity ?? "",
+				price: getPrice(i),
+				quantity: i.quantity ?? 1,
+				randomGroup: rule.name
+            });
+
+        });
+
+    });
+saveRandomData();
+}
+    return items
+        .where(i => {
+
+            const sellsIn = Array.isArray(i.sells_in)
+                ? i.sells_in
+                : (i.sells_in ? [i.sells_in] : []);
+
+const shopInventoryTypes = Array.isArray(shop.shop_inventory_type)
+    ? shop.shop_inventory_type
+    : (shop.shop_inventory_type
+        ? [shop.shop_inventory_type]
+        : []);
+
+const shopSubtypes = Array.isArray(shop.subtype)
+    ? shop.subtype
+    : (shop.subtype
+        ? [shop.subtype]
+        : []);
+
+const permanentInventory =
+    sellsIn.some(s =>
+        shopInventoryTypes.includes(s) ||
+        shopSubtypes.includes(s)
+    ) &&
+    !i.random_only;
+    
+            const specialItem =
+                shop.special_items?.some(
+                    s => s.path === i.file.path
+                ) ?? false;
+
+            return (
+                (permanentInventory && rarityCheck(i))
+                || specialItem
+            );
+
+        })
+        .map(i => ({
+
+            name: i.file.name,
+            path: i.file.path,
+
+            subtype: Array.isArray(i.item_subtype)
+                ? i.item_subtype
+                : (i.item_subtype ? [i.item_subtype] : []),
+
+            rarity: i.rarity ?? "",
+
+            price: getPrice(i),
+
+special:
+    shop.special_items?.some(
+        s => s.path === i.file.path
+    ) ?? false
+
+        }));
+
+}
+  
+// RENDER  
+function render() {  
+tableContainer.innerHTML = "";  
+  
+let data = getData();
+
+// RANDOM DATA PRO ZOBRAZENÍ
+let displayRandomData = [...randomData];
+
+// subtype options
+const subtypeSet = new Set();
+
+// normální inventory
+data.forEach(i => {
+    i.subtype.forEach(s => subtypeSet.add(s));
+});
+
+// random inventory
+displayRandomData.forEach(i => {
+    const subtypes = Array.isArray(i.subtype)
+        ? i.subtype
+        : (i.subtype ? [i.subtype] : []);
+
+    subtypes.forEach(s => subtypeSet.add(s));
+});
+
+const currentSubtype = subtypeSelect.value;
+
+subtypeSelect.innerHTML = "";
+
+subtypeSelect.createEl("option", {
+    text: "All",
+    value: ""
+});
+
+[...subtypeSet]
+    .sort()
+    .forEach(s => {
+
+        let opt = subtypeSelect.createEl("option", {
+            text: s,
+            value: s
+        });
+
+        if (s === currentSubtype) {
+            opt.selected = true;
+        }
+
+    });
+
+// SEARCH
+const search = searchInput.value?.toLowerCase();
+
+if (search) {
+
+    data = data.filter(i =>
+        i.name.toLowerCase().includes(search)
+    );
+
+    displayRandomData = displayRandomData.filter(i =>
+        i.name.toLowerCase().includes(search)
+    );
+
+}
+
+// SUBTYPE FILTER
+const sub = subtypeSelect.value;
+
+if (sub) {
+
+    data = data.filter(i =>
+        i.subtype.includes(sub)
+    );
+
+    displayRandomData = displayRandomData.filter(i =>
+        i.subtype.includes(sub)
+    );
+
+}
+
+// SORT
+const rarityOrder = [
+    "common",
+    "uncommon",
+    "rare",
+    "very rare",
+    "legendary"
+];
+
+function compareItems(a, b) {
+
+    let result = 0;
+
+    if (sortColumn === "name") {
+        result = a.name.localeCompare(b.name);
+    }
+
+    if (sortColumn === "subtype") {
+        result = a.subtype.join(", ").localeCompare(
+            b.subtype.join(", ")
+        );
+    }
+
+    if (sortColumn === "rarity") {
+        result =
+            rarityOrder.indexOf(a.rarity) -
+            rarityOrder.indexOf(b.rarity);
+    }
+
+    if (sortColumn === "price") {
+        result = a.price - b.price;
+    }
+
+    return result * sortDirection;
+}
+
+data = [...data].sort(compareItems);
+displayRandomData = [...displayRandomData].sort(compareItems);
+// ROZDĚLENÍ  
+const specialItems = data.filter(i => i.special);
+const normalItems = data.filter(i => !i.special);
+  
+// RENDER SEKCE  
+function renderSection(title, list) {
+
+    if (list.length === 0) return;
+
+    const table = tableContainer.createEl("table");
+
+    table.style.borderCollapse = "collapse";
+    table.style.width = "100%";
+    table.style.fontSize = "12px";
+
+    const header = table.createEl("tr");
+
+    header.style.opacity = "0.7";
+    header.style.fontSize = "12px";
+
+    const columns = [
+        { key: "name", label: "Item" },
+        { key: "subtype", label: "Subtype" },
+        { key: "rarity", label: "Rarity" },
+        { key: "price", label: "Price" }
+    ];
+
+    columns.forEach(column => {
+
+        const th = header.createEl("th", {
+            text: column.label
+        });
+
+        th.style.cursor = "pointer";
+        th.style.userSelect = "none";
+
+        th.onclick = () => {
+
+            if (sortColumn === column.key) {
+                sortDirection *= -1;
+            } else {
+                sortColumn = column.key;
+                sortDirection = 1;
+            }
+
+            render();
+
+        };
+
+    });
+
+    list.forEach((i, index) => {
+
+        const row = table.createEl("tr");
+
+        if (index % 2 === 0) {
+            row.style.backgroundColor =
+                "rgba(255,255,255,0.03)";
+        }
+
+        row.style.fontSize = "13px";
+
+        if (i.special) {
+            row.style.backgroundColor =
+                "rgba(255, 215, 0, 0.08)";
+
+            row.style.borderLeft =
+                "3px solid gold";
+        }
+
+        const linkCell = row.createEl("td");
+
+        linkCell.style.padding = "4px 8px";
+
+linkCell.createEl("a", {
+    text: i.name + (i.quantity > 1 ? ` ×${i.quantity}` : ""),
+    href: i.path,
+    cls: "internal-link"
+});
+        row.createEl("td", {
+            text: i.subtype.join(", "),
+            attr: {
+                style:
+                    "padding: 4px 8px; opacity: 0.7;"
+            }
+        });
+
+        row.createEl("td", {
+            text: i.rarity,
+            attr: {
+                style: "padding: 4px 8px;"
+            }
+        });
+
+        row.createEl("td", {
+            text: formatPrice(i.price),
+            attr: {
+                style:
+                    "padding: 4px 8px; text-align: right; font-weight: 500;"
+            }
+        });
+
+    });
+
+}
+// VÝSTUP  
+renderSection("⭐ Special Items", specialItems);
+renderSection("📦 Normal Inventory", normalItems);  
+const rules = randomInventoryRules;
+
+if (rules) {
+
+    rules.forEach(rule => {
+
+const groupItems = displayRandomData.filter(
+    item => item.randomGroup === rule.name
+);
+
+        const sectionHeader = tableContainer.createEl("div");
+
+        sectionHeader.style.display = "flex";
+        sectionHeader.style.alignItems = "center";
+        sectionHeader.style.marginTop = "10px";
+        sectionHeader.style.marginBottom = "6px";
+
+        const title = sectionHeader.createEl("h3", {
+            text: `🎲 ${rule.name}`
+        });
+
+        title.style.margin = "0";
+
+        const removeButton = sectionHeader.createEl("button", {
+            text: "Remove Pool"
+        });
+
+        removeButton.style.marginLeft = "15px";
+        removeButton.style.fontSize = "12px";
+
+        removeButton.onclick = () => {
+
+    if (removeButton.dataset.confirming === "true") {
+
+        randomInventoryRules =
+            randomInventoryRules.filter(
+                r => r !== rule
+            );
+
+        localStorage.setItem(
+            randomSettingsKey,
+            JSON.stringify(randomInventoryRules)
+        );
+
+        randomData = randomData.filter(
+            item => item.randomGroup !== rule.name
+        );
+
+        saveRandomData();
+
+        renderRandomSettings();
+        render();
+
+        return;
+    }
+
+    removeButton.dataset.confirming = "true";
+
+    removeButton.textContent = "Confirm Remove";
+
+    setTimeout(() => {
+
+        if (removeButton.dataset.confirming === "true") {
+
+            removeButton.dataset.confirming = "false";
+            removeButton.textContent = "Remove Pool";
+
+        }
+
+    }, 3000);
+
+};
+
+        renderSection(
+            "",
+            groupItems
+        );
+
+        const button = tableContainer.createEl("button", {
+            text: `🎲 Reroll ${rule.name}`
+        });
+
+        button.style.marginBottom = "10px";
+
+        button.onclick = () => {
+
+            const newItems = getRandomItems(rule);
+
+            randomData = randomData.filter(
+                item => item.randomGroup !== rule.name
+            );
+
+            newItems.forEach(i => {
+
+		randomData.push({
+		    name: i.file.name,
+		    path: i.file.path,
+
+		    subtype: Array.isArray(i.item_subtype)
+        ? i.item_subtype
+        : (i.item_subtype ? [i.item_subtype] : []),
+
+		    rarity: i.rarity ?? "",
+		    price: getPrice(i),
+		    quantity: i.quantity ?? 1,
+
+		    randomGroup: rule.name
+});
+
+            });
+            
+			saveRandomData();
+
+            render();
+
+        };
+
+    });
+
+}
+}  
+  
+// EVENTS  
+subtypeSelect.onchange = render;
+searchInput.oninput = render;
+  
+render();
+```
