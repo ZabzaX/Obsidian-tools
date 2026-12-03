@@ -35,3 +35,11 @@ Development is AI-assisted, including implementation support, debugging, and tes
 This page is a portfolio preview. The source code and installation package are not currently public. A public release may be considered in the future.
 
 The current interface is primarily in Czech.
+
+## Screenshots
+
+<img width="1674" height="1030" alt="Battle map" src="https://github.com/user-attachments/assets/d3c883d9-dd79-4c53-a2c7-aa76d60c7f64" />
+<img width="1662" height="1022" alt="Reg map" src="https://github.com/user-attachments/assets/ea69b072-fbaa-452b-bd46-2ac198b9fb2b" />
+<img width="1754" height="1026" alt="Weather map" src="https://github.com/user-attachments/assets/535e0526-086d-46f5-8d64-42d7b8f0381c" />
+<img width="1648" height="1019" alt="Sheet" src="https://github.com/user-attachments/assets/0ed5b18e-34a1-4d80-ac57-e542741dbc8e" />
+<img width="1661" height="1023" alt="Main window" src="https://github.com/user-attachments/assets/e854d3a3-527b-40a8-83e9-1266cef9942e" />
